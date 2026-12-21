@@ -62,9 +62,10 @@ Prompts must be double-quoted. Times accept `HH:mm` or `h[:mm]am/pm`; durations 
 
 Common commands:
 
-- `/do-later` opens the terminal manager for add, edit, pause, resume, run, delete, and history.
+- `/do-later` opens the terminal manager for add, edit, pause, resume, run, skip, delete, and history.
 - `/do-later settings` opens Settings directly for the default time zone and creation confirmation.
 - `/do-later list` lists schedules in the current profile, current session first.
+- `/do-later skip <id>` skips the next occurrence of a recurring schedule, preserving its cadence.
 - `/do-later help` shows usage and accepted expressions.
 
 The manager uses native terminal dialogs and shows the target, resolved time, and UTC offset before saving by default. Full command and grammar reference: [Specification](docs/SPEC.md#commands).

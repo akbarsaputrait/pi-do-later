@@ -48,10 +48,11 @@ test('argument completions offer subcommands and filter by typed prefix', () => 
     'pause <id>',
     'resume <id>',
     'run <id>',
+    'skip <id>',
     'delete <id>',
     'help',
   ]);
-  expect(commandCompletions('s')?.map(option => option.value)).toEqual(['settings']);
+  expect(commandCompletions('s')?.map(option => option.value)).toEqual(['settings', 'skip ']);
   expect(commandCompletions('e')?.map(option => option.value)).toEqual(['edit ']);
   expect(commandCompletions('DELETE')?.[0]?.value).toBe('delete ');
   expect(commandCompletions('unknown')).toBeNull();
@@ -244,6 +245,180 @@ test('reserved commands are not schedules, and confirmation applies to the curre
       target,
       schedule: { kind: 'weekdays', time: '09:00', timeZone: 'Asia/Jakarta' },
     });
+  } finally {
+    await rm(profileDir, { recursive: true, force: true });
+  }
+});
+
+test('skip advances one recurring cadence slot and records the skipped occurrence', async () => {
+  const profileDir = await realpath(await mkdtemp(join(tmpdir(), 'pi-do-later-skip-')));
+  const target = { runtime: 'pi' as const, profileDir, sessionId: randomUUID(), cwd: '/project' };
+  const now = Date.now();
+  const rule = { kind: 'interval' as const, everyMs: 60_000, anchorAt: now };
+  const dueAt = now + 60_000;
+  const job = {
+    id: randomUUID(),
+    revision: 0,
+    target,
+    prompt: 'Review status',
+    schedule: rule,
+    state: 'enabled' as const,
+    createdAt: now,
+    updatedAt: now,
+    nextRunAt: dueAt,
+  };
+  const store = new Store(target);
+  const scheduler = new Scheduler(store, () => now);
+  const commands = new Commands(scheduler);
+  const confirmations: string[] = [];
+  let approve = false;
+  const ctx: CommandSession = {
+    target,
+    current: () => true,
+    resumable: () => true,
+    ui: {
+      select: async () => undefined,
+      input: async () => undefined,
+      confirm: async (title, message) => {
+        confirmations.push(`${title}\\n${message}`);
+        return approve;
+      },
+      notify: () => {},
+    },
+  };
+
+  try {
+    await store.update(target.sessionId, doc => {
+      doc.schedules.push(job);
+      return { changed: true, value: undefined };
+    });
+    await commands.handle(`skip ${job.id}`, ctx);
+    expect(confirmations[0]).toContain('Skip next occurrence?');
+    expect((await store.read(target.sessionId)).executions).toHaveLength(0);
+    approve = true;
+    await commands.handle(`skip ${job.id}`, ctx);
+    const doc = await store.read(target.sessionId);
+    expect(doc.schedules[0]?.nextRunAt).toBe(now + 120_000);
+    expect(doc.executions).toMatchObject([
+      {
+        scheduleId: job.id,
+        trigger: 'skip',
+        dueAt,
+        status: 'skipped',
+        settledAt: now,
+      },
+    ]);
+    const menuOptions: string[][] = [];
+    let menuStep = 0;
+    const managerCtx: CommandSession = {
+      ...ctx,
+      ui: {
+        ...ctx.ui,
+        select: async (_title, options) => {
+          menuOptions.push(options);
+          if (menuStep === 0) {
+            menuStep++;
+            return options[2];
+          }
+          if (menuStep === 1) {
+            menuStep++;
+            return 'Skip next';
+          }
+          return undefined;
+        },
+      },
+    };
+    await commands.handle('', managerCtx);
+    expect(menuOptions[1]).toContain('Skip next');
+    expect((await store.read(target.sessionId)).schedules[0]?.nextRunAt).toBe(now + 180_000);
+  } finally {
+    await rm(profileDir, { recursive: true, force: true });
+  }
+});
+
+test('one-time schedules reject skip without confirmation or mutation', async () => {
+  const profileDir = await realpath(await mkdtemp(join(tmpdir(), 'pi-do-later-skip-once-')));
+  const target = { runtime: 'pi' as const, profileDir, sessionId: randomUUID(), cwd: '/project' };
+  const now = Date.now();
+  const dueAt = now + 60_000;
+  const job = {
+    id: randomUUID(),
+    revision: 0,
+    target,
+    prompt: 'Review status',
+    schedule: { kind: 'once' as const, at: dueAt },
+    state: 'enabled' as const,
+    createdAt: now,
+    updatedAt: now,
+    nextRunAt: dueAt,
+  };
+  const store = new Store(target);
+  const commands = new Commands(new Scheduler(store));
+  const notices: string[] = [];
+  let confirmations = 0;
+  const ctx: CommandSession = {
+    target,
+    current: () => true,
+    resumable: () => true,
+    ui: {
+      select: async () => undefined,
+      input: async () => undefined,
+      confirm: async () => {
+        confirmations++;
+        return true;
+      },
+      notify: text => {
+        notices.push(text);
+      },
+    },
+  };
+
+  try {
+    await store.update(target.sessionId, doc => {
+      doc.schedules.push(job);
+      return { changed: true, value: undefined };
+    });
+    await commands.handle(`skip ${job.id}`, ctx);
+    const doc = await store.read(target.sessionId);
+    expect(notices.at(-1)).toContain('Only a recurring schedule');
+    expect(confirmations).toBe(0);
+    expect(doc.schedules[0]).toMatchObject({ id: job.id, nextRunAt: dueAt, revision: 0 });
+    expect(doc.executions).toHaveLength(0);
+  } finally {
+    await rm(profileDir, { recursive: true, force: true });
+  }
+});
+
+test('skipping an overdue occurrence clears the catch-up window without shifting cadence', async () => {
+  const profileDir = await realpath(await mkdtemp(join(tmpdir(), 'pi-do-later-skip-overdue-')));
+  const target = { runtime: 'pi' as const, profileDir, sessionId: randomUUID(), cwd: '/project' };
+  const now = Date.now();
+  const rule = { kind: 'interval' as const, everyMs: 60_000, anchorAt: now - 300_000 };
+  const dueAt = now - 180_000;
+  const job = {
+    id: randomUUID(),
+    revision: 0,
+    target,
+    prompt: 'Review status',
+    schedule: rule,
+    state: 'enabled' as const,
+    createdAt: now,
+    updatedAt: now,
+    nextRunAt: dueAt,
+  };
+  const store = new Store(target);
+  const scheduler = new Scheduler(store, () => now);
+
+  try {
+    await store.update(target.sessionId, doc => {
+      doc.schedules.push(job);
+      return { changed: true, value: undefined };
+    });
+    const nextRunAt = await scheduler.skip(job);
+    const doc = await store.read(target.sessionId);
+    expect(nextRunAt).toBe(now + 60_000);
+    expect(doc.schedules[0]?.nextRunAt).toBe(nextRunAt);
+    expect(doc.executions[0]).toMatchObject({ dueAt, status: 'skipped' });
   } finally {
     await rm(profileDir, { recursive: true, force: true });
   }

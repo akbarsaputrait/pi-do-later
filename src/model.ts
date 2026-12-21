@@ -31,11 +31,11 @@ const run = z.strictObject({
   id: z.uuid(),
   scheduleId: z.uuid(),
   revision,
-  trigger: z.enum(['automatic', 'manual']),
+  trigger: z.enum(['automatic', 'manual', 'skip']),
   dueAt: z.optional(instant),
   attemptedAt: instant,
   settledAt: z.optional(instant),
-  status: z.enum(['submitting', 'queued', 'delivered', 'failed', 'unconfirmed']),
+  status: z.enum(['submitting', 'queued', 'delivered', 'failed', 'unconfirmed', 'skipped']),
   failure: z.optional(z.strictObject({ code: nonempty, message: nonempty })),
 });
 export type ExecutionRecord = z.infer<typeof run>;
@@ -45,10 +45,10 @@ export const documentSchema = z
   .strictObject({ schemaVersion: z.literal(1), schedules: z.array(job), executions: z.array(run) })
   .check(
     z.refine(doc => {
-      const ids = new Set(doc.schedules.map(job => job.id));
+      const jobs = new Map(doc.schedules.map(job => [job.id, job]));
       const occurrences = new Set<string>();
       if (
-        ids.size !== doc.schedules.length ||
+        jobs.size !== doc.schedules.length ||
         new Set(doc.executions.map(run => run.id)).size !== doc.executions.length ||
         doc.executions.filter(active).length > 1
       )
@@ -67,7 +67,13 @@ export const documentSchema = z
           return false;
       }
       for (const record of doc.executions) {
-        if (!ids.has(record.scheduleId) || active(record) === (record.settledAt !== undefined))
+        if (!jobs.has(record.scheduleId) || active(record) === (record.settledAt !== undefined))
+          return false;
+        if (
+          (record.trigger === 'skip') !== (record.status === 'skipped') ||
+          (record.trigger === 'skip' &&
+            (record.dueAt === undefined || jobs.get(record.scheduleId)?.schedule.kind === 'once'))
+        )
           return false;
         if (record.dueAt === undefined) {
           if (record.trigger === 'automatic') return false;

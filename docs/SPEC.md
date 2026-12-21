@@ -23,6 +23,7 @@ pi-do-later (`@akbarsaputrait/pi-do-later`) schedules a real user prompt in the 
 | `edit <id>` | Edit the prompt, timing, or zone. Keep the ID and target. A timing edit starts a new cadence from the edited rule. |
 | `pause <id>` / `resume <id>` | Stop or re-enable future automatic delivery. Neither retracts an accepted submission. |
 | `run <id>` | Confirm one manual delivery in the original session. Available for paused schedules; does not unpause them. |
+| `skip <id>` | Confirm and skip the next occurrence of a recurring schedule without changing its cadence. An overdue skip clears missed catch-up occurrences. |
 | `delete <id>` | Confirm removal of the schedule and its history. Cannot retract a host-queued prompt. Block deletion during an active submission. |
 | `settings` | Open Settings for the default time zone and creation confirmation preference. |
 | `help` | Show accepted expressions, quoting, time-zone selection, and the in-process limit. |
@@ -50,8 +51,8 @@ A one-time local time in a clock gap needs a different time; an overlap needs an
 
 Use native `select`, `input`, `confirm`, and `notify`. No custom overlay, palette, shortcuts, or background widget. Use the host's selection highlight. Put the next time and status first in each compact list row; show the full target, recurrence, prompt, and last result on selection. List current-session schedules first, ordered by next run; other sessions are listed separately. Scope is the current host profile, not a merged Pi/OMP view.
 
-- **Add** and **Settings** are available from the list, including when empty. The `settings` subcommand opens the same settings dialog directly. Settings controls the default time zone and the creation confirmation preference. Selecting a schedule opens **Edit**, **Run now**, **Pause/Resume**, **Delete**, and **History**, where applicable. Back returns to the previous list; Escape cancels the current dialog.
-- History shows up to 20 recent attempts per schedule with original due time (if scheduled), attempt time, outcome, and any actionable error. `Delivered` means the user prompt entered the conversation, not that the task succeeded.
+- **Add** and **Settings** are available from the list, including when empty. The `settings` subcommand opens the same settings dialog directly. Settings controls the default time zone and the creation confirmation preference. Selecting a schedule opens **Edit**, **Run now**, **Pause/Resume**, **Skip next**, **Delete**, and **History**, where applicable. **Skip next** applies to recurring schedules and records a `Skipped` history entry; an overdue skip clears missed catch-up occurrences. Back returns to the previous list; Escape cancels the current dialog.
+- History shows up to 20 recent attempts and skips per schedule with original due time (if scheduled), action time, outcome, and any actionable error. `Delivered` means the user prompt entered the conversation, not that the task succeeded.
 - Show `Enabled`, `Paused`, or `Completed` separately from delivery state: `Pending` (with reason), `Queued` (host acceptance observed), `Delivered`, `Failed`, or `Delivery unconfirmed`. Show no next time for a completed schedule. Give storage errors and unavailable targets distinct messages. Use IDs, time and plain text labels, not color alone.
 - Edit, pause/resume, and delete can manage other sessions' stored jobs in this profile. Run now requires the original session and the recorded working directory; when unavailable, show what to reopen. Refresh rows after each action. Don't mutate a stale draft after a session switch, concurrent edit, or submission.
 
