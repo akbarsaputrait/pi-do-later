@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0] - 2026-12-21
+
+### Added
+
+- Confirmed `/do-later skip <id>` and manager action to skip recurring occurrences without changing cadence. Skipped occurrences appear in history; overdue skips clear missed catch-up occurrences.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added
