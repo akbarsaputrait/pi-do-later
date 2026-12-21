@@ -8,6 +8,36 @@ import type { CommandSession } from '../src/commands.ts';
 import { Scheduler } from '../src/scheduler.ts';
 import { Store } from '../src/store.ts';
 
+test('unsaved sessions cannot create a durable pi-do-later schedule', async () => {
+  const profileDir = await realpath(await mkdtemp(join(tmpdir(), 'pi-do-later-unsaved-')));
+  const target = { runtime: 'pi' as const, profileDir, sessionId: randomUUID(), cwd: '/project' };
+  const store = new Store(target);
+  const commands = new Commands(new Scheduler(store));
+  const notices: string[] = [];
+  const ctx: CommandSession = {
+    target,
+    current: () => true,
+    resumable: () => false,
+    ui: {
+      select: async () => undefined,
+      input: async () => undefined,
+      confirm: async () => true,
+      notify: text => {
+        notices.push(text);
+      },
+    },
+  };
+
+  try {
+    await commands.handle('in 1 minute "Test pi-do-later"', ctx);
+
+    expect(notices.at(-1)).toContain('pi-do-later needs a saved session');
+    expect((await store.read(target.sessionId)).schedules).toHaveLength(0);
+  } finally {
+    await rm(profileDir, { recursive: true, force: true });
+  }
+});
+
 test('argument completions offer subcommands and filter by typed prefix', () => {
   const all = commandCompletions('');
   expect(all?.map(option => option.label)).toEqual([

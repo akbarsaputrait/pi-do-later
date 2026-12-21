@@ -6,9 +6,9 @@ import type { Store } from './store.ts';
 
 const receiptWindow = 5 * minute;
 const recheck = minute;
-const marker = (id: string) => `[Do Later run: ${id}]`;
+const marker = (id: string) => `[pi-do-later run: ${id}]`;
 export function receipt(text: string): string | undefined {
-  return /\n\n\[Do Later run: ([a-f0-9-]{36})\]$/.exec(text)?.[1];
+  return /\n\n\[(?:pi-do-later|Do Later) run: ([a-f0-9-]{36})\]$/.exec(text)?.[1];
 }
 export function userReceipt(message: { role: string; content?: unknown }): string | undefined {
   if (message.role !== 'user') return;
@@ -130,7 +130,7 @@ export class Scheduler {
   }
 
   #report(state: Loop, error: unknown): void {
-    if (this.#state === state) state.session.notify(`Do Later: ${issue(error)}`, 'error');
+    if (this.#state === state) state.session.notify(`pi-do-later: ${issue(error)}`, 'error');
   }
 
   #arm(state: Loop, delay: number): void {
@@ -206,10 +206,10 @@ export class Scheduler {
 
         doc = reconciled.doc;
         if (this.#state !== state || !session.eligible()) return;
-        if (reconciled.delivered) session.notify('Do Later: recovered a delivery receipt.');
+        if (reconciled.delivered) session.notify('pi-do-later: recovered a delivery receipt.');
         if (reconciled.uncertain)
           session.notify(
-            'Do Later: delivery unconfirmed. Inspect the original transcript and queue.',
+            'pi-do-later: delivery unconfirmed. Inspect the original transcript and queue.',
             'warning',
           );
       }
@@ -342,7 +342,7 @@ export class Scheduler {
         return;
       }
       await this.#record(run.id, 'queued', live.target);
-    } else if (manual) live.notify('Do Later: submitted; waiting for the user message.');
+    } else if (manual) live.notify('pi-do-later: submitted; waiting for the user message.');
     this.wake();
   }
 
@@ -379,7 +379,7 @@ export class Scheduler {
         unconfirmed: 'Delivery unconfirmed. Inspect the original transcript and queue.',
       };
       live.notify(
-        `Do Later: ${detail[status]}`,
+        `pi-do-later: ${detail[status]}`,
         status === 'failed' || status === 'unconfirmed' ? 'warning' : 'info',
       );
       this.wake();

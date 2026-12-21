@@ -95,10 +95,10 @@ export class Commands {
     requireCurrent(ctx);
     if (!ctx.resumable())
       throw new Error(
-        'Use a saved session. Send a regular message and wait for its reply, then try again.',
+        'pi-do-later needs a saved session. Send a regular message and wait for its reply, then try again.',
       );
     if (within(ctx.target.cwd, this.scheduler.store.root))
-      throw new Error('Do Later storage must be outside the working directory.');
+      throw new Error('pi-do-later storage must be outside the working directory.');
 
     const content = promptSchema.parse(prompt);
     const at = nextRun(rule, Date.now());
@@ -135,7 +135,9 @@ export class Commands {
     });
 
     this.scheduler.wake();
-    ctx.ui.notify(`Do Later: created ${job.id.slice(0, 8)} · ${displayDate(rule, at, timeZone)}`);
+    ctx.ui.notify(
+      `pi-do-later: created ${job.id.slice(0, 8)} · ${displayDate(rule, at, timeZone)}`,
+    );
     return job;
   }
 
@@ -209,7 +211,7 @@ export class Commands {
 
       await this.create(ctx, draft.prompt, rule, timeZone);
     } catch (error) {
-      ctx.ui.notify(`Do Later: ${issue(error)}`, 'error');
+      ctx.ui.notify(`pi-do-later: ${issue(error)}`, 'error');
     }
   }
 
@@ -263,7 +265,7 @@ export class Commands {
   async #settings(ctx: CommandSession, tz: string): Promise<string | undefined> {
     const settings = await this.scheduler.store.settings();
     const confirm = confirmsBeforeSave(settings);
-    const setting = await ctx.ui.select('Do Later: Settings', [
+    const setting = await ctx.ui.select('pi-do-later: Settings', [
       `Default time zone: ${tz}`,
       `Confirm before saving: ${confirm ? 'On' : 'Off'}`,
       'Back',
@@ -274,7 +276,7 @@ export class Commands {
       requireCurrent(ctx);
       const updated = zone(value.trim());
       await this.scheduler.store.setZone(updated);
-      ctx.ui.notify(`Do Later: default time zone set to ${updated}.`);
+      ctx.ui.notify(`pi-do-later: default time zone set to ${updated}.`);
       return updated;
     }
     if (setting?.startsWith('Confirm before saving')) {
@@ -286,7 +288,7 @@ export class Commands {
       requireCurrent(ctx);
       const enabled = next.startsWith('On');
       await this.scheduler.store.setConfirmation(enabled);
-      ctx.ui.notify(`Do Later: confirmation ${enabled ? 'enabled' : 'disabled'}.`);
+      ctx.ui.notify(`pi-do-later: confirmation ${enabled ? 'enabled' : 'disabled'}.`);
     }
   }
 
@@ -312,11 +314,10 @@ export class Commands {
     while (ctx.current()) {
       const rows = await this.#rows(ctx);
       const labels = rows.map(row => this.#label(row, ctx, tz));
-      const choice = await ctx.ui.select(rows.length ? 'Do Later' : 'Do Later: No schedules', [
-        'Add schedule',
-        'Settings',
-        ...labels,
-      ]);
+      const choice = await ctx.ui.select(
+        rows.length ? 'pi-do-later' : 'pi-do-later: No schedules',
+        ['Add schedule', 'Settings', ...labels],
+      );
       if (choice === undefined) return;
       requireCurrent(ctx);
       try {
@@ -376,7 +377,7 @@ export class Commands {
           await this.#manage(action[selected], row, ctx, tz);
         }
       } catch (error) {
-        ctx.ui.notify(`Do Later: ${issue(error)}`, 'error');
+        ctx.ui.notify(`pi-do-later: ${issue(error)}`, 'error');
       }
     }
   }
@@ -471,7 +472,7 @@ export class Commands {
 
     this.scheduler.wake();
     ctx.ui.notify(
-      `Do Later: ${{ edit: 'updated', pause: 'paused', resume: 'resumed', delete: 'deleted' }[action]} ${job.id.slice(0, 8)}.`,
+      `pi-do-later: ${{ edit: 'updated', pause: 'paused', resume: 'resumed', delete: 'deleted' }[action]} ${job.id.slice(0, 8)}.`,
     );
   }
 }

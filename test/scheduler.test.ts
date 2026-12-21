@@ -10,6 +10,13 @@ import { receipt, Scheduler } from '../src/scheduler.ts';
 import type { LiveSession } from '../src/scheduler.ts';
 import { Store } from '../src/store.ts';
 
+test('receipt parser accepts new and previously saved pi-do-later markers', () => {
+  const id = randomUUID();
+
+  expect(receipt(`prompt\n\n[pi-do-later run: ${id}]`)).toBe(id);
+  expect(receipt(`prompt\n\n[Do Later run: ${id}]`)).toBe(id);
+});
+
 async function until(assertion: () => void | Promise<void>): Promise<void> {
   for (let i = 0; ; i++) {
     try {

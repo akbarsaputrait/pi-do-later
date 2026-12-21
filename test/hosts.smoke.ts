@@ -182,7 +182,7 @@ try {
     try {
       await check(`${runtime}: terminal ready`, model);
       await until(
-        'Do Later session initialized',
+        'pi-do-later session initialized',
         () =>
           readdir(join(store.root, 'sessions')).then(
             () => true,
