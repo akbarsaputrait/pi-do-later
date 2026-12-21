@@ -33,7 +33,7 @@ export class Store {
       });
       const info = await lstat(dir);
       if (!info.isDirectory() || (process.platform !== 'win32' && (info.mode & 0o077) !== 0))
-        throw new Error(`Do Later needs a private directory: ${dir}`);
+        throw new Error(`pi-do-later needs a private directory: ${dir}`);
     }
   }
 
@@ -55,7 +55,7 @@ export class Store {
       }
     } catch (error) {
       if (hasCode(error, 'ENOENT')) return missing();
-      throw new Error(`Cannot read Do Later data at ${path}: ${issue(error)}`, { cause: error });
+      throw new Error(`Cannot read pi-do-later data at ${path}: ${issue(error)}`, { cause: error });
     }
   }
 
@@ -97,7 +97,7 @@ export class Store {
         if (!hasCode(error, 'EEXIST')) throw error;
         if (tryCount === 10)
           throw new Error(
-            `Do Later store is locked: ${lock}. For an orphaned lock, stop all Do Later writers before removing only that lock.`,
+            `pi-do-later store is locked: ${lock}. For an orphaned lock, stop all pi-do-later writers before removing only that lock.`,
             { cause: error },
           );
         await sleep(20);

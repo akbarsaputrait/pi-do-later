@@ -141,7 +141,7 @@ export class Integration {
   #command(ctx: HostContext) {
     const live = this.#live;
     if (!live || !ctx.hasUI || ctx.mode !== 'tui')
-      throw new Error('Do Later needs an interactive terminal session.');
+      throw new Error('pi-do-later needs an interactive terminal session.');
     const target = live.capture();
     const session: CommandSession = {
       target,
@@ -163,7 +163,7 @@ export class Integration {
       fallback: async ({ when, prompt, problem }) => {
         if (!session.current()) throw new Error('Session changed. Reopen /do-later.');
         await this.host.send(
-          `[Do Later] The time expression ${JSON.stringify(when)} could not be parsed by /do-later (${problem}). Schedule the prompt ${JSON.stringify(prompt)} for this session with the do_later tool. Pass that prompt verbatim. If the time is ambiguous, unsupported, or in the past, ask the user for clarification instead of guessing.`,
+          `[pi-do-later] The time expression ${JSON.stringify(when)} could not be parsed by /do-later (${problem}). Schedule the prompt ${JSON.stringify(prompt)} for this session with the do_later tool. Pass that prompt verbatim. If the time is ambiguous, unsupported, or in the past, ask the user for clarification instead of guessing.`,
         );
       },
     };
@@ -175,7 +175,7 @@ export class Integration {
       const { commands, session } = this.#command(ctx);
       await commands.handle(args, session);
     } catch (error) {
-      ctx.ui.notify(`Do Later: ${issue(error)}`, 'error');
+      ctx.ui.notify(`pi-do-later: ${issue(error)}`, 'error');
     }
   }
 

@@ -47,7 +47,7 @@ test('serializes writers across instances and preserves corrupt files', async ()
     await writeFile(path, '{"schemaVersion":2}');
     await expect(
       store.update(target.sessionId, () => ({ changed: true, value: undefined })),
-    ).rejects.toThrow('Cannot read Do Later data');
+    ).rejects.toThrow('Cannot read pi-do-later data');
     expect(await readFile(path, 'utf8')).toBe('{"schemaVersion":2}');
     await writeFile(`${path}.lock`, '', { mode: 0o600 });
     await expect(
