@@ -1,6 +1,6 @@
 {
   "name": "@akbarsaputrait/pi-do-later",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Schedule session-bound prompts in Pi and oh-my-pi.",
   "author": "Akbar Anung Yudha Saputra",
   "type": "module",
