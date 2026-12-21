@@ -35,6 +35,21 @@ export interface LiveSession {
   notify(text: string, kind?: 'info' | 'warning' | 'error'): void;
 }
 
+function pruneHistory(doc: SessionDocument, job: ScheduledPrompt): void {
+  const recent = doc.executions.filter(entry => entry.scheduleId === job.id);
+  if (recent.length <= 20) return;
+  const keep = new Set(recent.slice(-20));
+  const lastDelivered = recent.findLast(entry => entry.status === 'delivered');
+  if (lastDelivered && !keep.has(lastDelivered)) {
+    const oldest = recent.at(-20);
+    if (oldest && !active(oldest)) keep.delete(oldest);
+    keep.add(lastDelivered);
+  }
+  doc.executions = doc.executions.filter(
+    entry => entry.scheduleId !== job.id || keep.has(entry) || active(entry),
+  );
+}
+
 function settle(
   doc: SessionDocument,
   run: ExecutionRecord,
@@ -68,19 +83,8 @@ function settle(
     }
     job.updatedAt = at;
   }
-  const recent = doc.executions.filter(entry => entry.scheduleId === job.id);
-  if (recent.length > 20) {
-    const keep = new Set(recent.slice(-20));
-    const lastDelivered = recent.findLast(entry => entry.status === 'delivered');
-    if (lastDelivered && !keep.has(lastDelivered)) {
-      const oldest = recent.at(-20);
-      if (oldest && !active(oldest)) keep.delete(oldest);
-      keep.add(lastDelivered);
-    }
-    doc.executions = doc.executions.filter(
-      entry => entry.scheduleId !== job.id || keep.has(entry) || active(entry),
-    );
-  }
+
+  pruneHistory(doc, job);
 }
 
 type Loop = {
@@ -235,6 +239,42 @@ export class Scheduler {
 
     await this.#submit(state, next, false);
     return recheck;
+  }
+
+  async skip(job: ScheduledPrompt): Promise<number> {
+    const now = this.now();
+    let nextRunAt: number | undefined;
+    await this.store.update(job.target.sessionId, doc => {
+      const saved = doc.schedules.find(entry => entry.id === job.id);
+      if (!saved || saved.revision !== job.revision || saved.updatedAt !== job.updatedAt)
+        throw new Error('Schedule changed. Reopen the manager.');
+      if (saved.schedule.kind === 'once' || saved.nextRunAt === null)
+        throw new Error('Only a recurring schedule with a next run can be skipped.');
+      if (doc.executions.some(run => run.scheduleId === job.id && active(run)))
+        throw new Error('A submission is outstanding. Wait for a result before skipping.');
+      const dueAt = saved.nextRunAt;
+      const next = nextRun(saved.schedule, Math.max(now, dueAt));
+      if (next === null) throw new Error('No later occurrence exists to skip.');
+      nextRunAt = next;
+      doc.executions.push({
+        id: randomUUID(),
+        scheduleId: saved.id,
+        revision: saved.revision,
+        trigger: 'skip',
+        dueAt,
+        attemptedAt: now,
+        settledAt: now,
+        status: 'skipped',
+      });
+      saved.nextRunAt = next;
+      saved.updatedAt = now;
+      saved.revision++;
+      pruneHistory(doc, saved);
+      return { changed: true, value: undefined };
+    });
+    if (nextRunAt === undefined) throw new Error('No later occurrence exists to skip.');
+    this.wake();
+    return nextRunAt;
   }
 
   async run(job: ScheduledPrompt, latest?: ExecutionRecord): Promise<void> {

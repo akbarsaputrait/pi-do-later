@@ -17,7 +17,7 @@ import type { Scheduler } from './scheduler.ts';
 export const commandName = 'do-later';
 export const commandDescription = 'Schedule prompts for this session';
 const help =
-  '/do-later [list | add | edit <id> | pause <id> | resume <id> | run <id> | delete <id> | settings | help]\n' +
+  '/do-later [list | add | edit <id> | pause <id> | resume <id> | run <id> | skip <id> | delete <id> | settings | help]\\n' +
   '/do-later tomorrow at 9am "Review my project"\n' +
   'Also: in 30 minutes; every 30 minutes; every day at 09:00; every monday at 10am; every weekday at 08:30. ' +
   'Use “in Asia/Jakarta” after a calendar time to override its time zone. Prompts wait for their original open session. ' +
@@ -31,6 +31,7 @@ const commandOptions = [
   { value: 'pause ', label: 'pause <id>', description: 'Stop future automatic delivery' },
   { value: 'resume ', label: 'resume <id>', description: 'Re-enable future delivery' },
   { value: 'run ', label: 'run <id>', description: 'Send one schedule now' },
+  { value: 'skip ', label: 'skip <id>', description: 'Skip the next recurring occurrence' },
   { value: 'delete ', label: 'delete <id>', description: 'Delete a schedule and its history' },
   { value: 'help', label: 'help', description: 'Show accepted time expressions' },
 ];
@@ -79,6 +80,7 @@ function result(run: ExecutionRecord | undefined): string {
       delivered: 'Delivered',
       failed: 'Failed',
       unconfirmed: 'Delivery unconfirmed',
+      skipped: 'Skipped',
     }[run.status] + (run.failure ? `: ${run.failure.message}` : '')
   );
 }
@@ -187,6 +189,7 @@ export class Commands {
         action === 'pause' ||
         action === 'resume' ||
         action === 'run' ||
+        action === 'skip' ||
         action === 'delete'
       ) {
         if (!rest[0] || rest.length !== 1) throw new Error(`Use /do-later ${action} <id>.`);
@@ -336,6 +339,7 @@ export class Commands {
         const options = ['Edit', 'History', 'Delete'];
         if (job.state === 'enabled') options.push('Pause');
         if (job.state === 'paused' && job.nextRunAt !== null) options.push('Resume');
+        if (job.schedule.kind !== 'once' && job.nextRunAt !== null) options.push('Skip next');
         if (
           sameTarget(job.target, ctx.target) &&
           (job.nextRunAt !== null || last?.status === 'unconfirmed' || last?.status === 'failed')
@@ -365,7 +369,8 @@ export class Commands {
           selected === 'Delete' ||
           selected === 'Pause' ||
           selected === 'Resume' ||
-          selected === 'Run now'
+          selected === 'Run now' ||
+          selected === 'Skip next'
         ) {
           const action = {
             Edit: 'edit',
@@ -373,6 +378,7 @@ export class Commands {
             Pause: 'pause',
             Resume: 'resume',
             'Run now': 'run',
+            'Skip next': 'skip',
           } as const;
           await this.#manage(action[selected], row, ctx, tz);
         }
@@ -383,7 +389,7 @@ export class Commands {
   }
 
   async #manage(
-    action: 'edit' | 'pause' | 'resume' | 'delete' | 'run',
+    action: 'edit' | 'pause' | 'resume' | 'delete' | 'run' | 'skip',
     { job, history }: Row,
     ctx: CommandSession,
     tz: string,
@@ -423,6 +429,27 @@ export class Commands {
         return;
       requireCurrent(ctx);
       await this.scheduler.run(job, history.at(-1));
+      return;
+    } else if (action === 'skip') {
+      if (job.schedule.kind === 'once' || job.nextRunAt === null)
+        throw new Error('Only a recurring schedule with a next run can be skipped.');
+      const next = nextRun(job.schedule, Math.max(Date.now(), job.nextRunAt));
+      const overdue =
+        job.nextRunAt <= Date.now()
+          ? '\\nSkipping this overdue run also clears missed catch-up occurrences.'
+          : '';
+      if (
+        !(await ctx.ui.confirm(
+          'Skip next occurrence?',
+          `Skip: ${displayDate(job.schedule, job.nextRunAt, tz)}\\nNext: ${next === null ? 'No later occurrence' : displayDate(job.schedule, next, tz)}${overdue}`,
+        ))
+      )
+        return;
+      requireCurrent(ctx);
+      const nextRunAt = await this.scheduler.skip(job);
+      ctx.ui.notify(
+        `pi-do-later: skipped ${displayDate(job.schedule, job.nextRunAt, tz)} · next ${displayDate(job.schedule, nextRunAt, tz)}.`,
+      );
       return;
     } else if (action === 'resume' && history.at(-1)?.status === 'unconfirmed') {
       if (
