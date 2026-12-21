@@ -1,12 +1,10 @@
 <p align="center">
-  <img src="banner.png" alt="pi-do-later banner for scheduling prompts in Pi and oh-my-pi" width="836" height="470">
+  <img src="banner.webp" alt="pi-do-later banner for scheduling prompts in Pi and oh-my-pi" width="836" height="471">
 </p>
 
 # pi-do-later
 
 A TypeScript extension for [Pi](https://docs.pi.dev/latest/extensions) and [oh-my-pi](https://github.com/can1357/oh-my-pi) (OMP) that schedules prompts for the current session and delivers them later as real user messages.
-
-**Status:** v0.1.0. Tested on Pi `1.10.0` and OMP `19.8.6`. [MIT licensed](LICENSE).
 
 ## What it feels like
 
@@ -36,7 +34,7 @@ It is not for background delivery while Pi or OMP is closed, waking a closed hos
 
 ## Install
 
-Requires Pi `1.10.0` or OMP `19.8.6`.
+Tested with Pi `1.10.0` and OMP `19.8.6`.
 
 ```sh
 # Pi
