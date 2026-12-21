@@ -1,0 +1,85 @@
+{
+  "name": "@akbarsaputrait/pi-do-later",
+  "version": "0.1.0",
+  "description": "Schedule session-bound prompts in Pi and oh-my-pi.",
+  "author": "Akbar Anung Yudha Saputra",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/akbarsaputrait/pi-do-later.git"
+  },
+  "homepage": "https://github.com/akbarsaputrait/pi-do-later#readme",
+  "bugs": {
+    "url": "https://github.com/akbarsaputrait/pi-do-later/issues"
+  },
+  "packageManager": "bun@1.5.0",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "oh-my-pi",
+    "omp",
+    "scheduled-prompts",
+    "scheduler"
+  ],
+  "files": [
+    "dist",
+    "src",
+    "docs",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "pi": {
+    "extensions": [
+      "./dist/do-later-pi.js"
+    ]
+  },
+  "omp": {
+    "extensions": [
+      "./dist/do-later-omp.js"
+    ]
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "bun build src/do-later-pi.ts src/do-later-omp.ts --target=bun --packages=external --outdir=dist",
+    "format": "prettier --write src test package.json tsconfig.json README.md CHANGELOG.md",
+    "format:check": "prettier --check src test package.json tsconfig.json README.md CHANGELOG.md",
+    "lint": "bun lint src test",
+    "test": "bun test",
+    "test:hosts": "bun run build && bun test/hosts.smoke.ts"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "printWidth": 100,
+    "arrowParens": "avoid"
+  },
+  "dependencies": {
+    "@js-temporal/polyfill": "0.5.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@oh-my-pi/pi-coding-agent": "19.8.6",
+    "@types/bun": "1.5.0",
+    "prettier": "3.10.3",
+    "typebox": "1.4.10",
+    "typescript": "7.1.2"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@oh-my-pi/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    },
+    "@oh-my-pi/pi-coding-agent": {
+      "optional": true
+    },
+    "typebox": {
+      "optional": true
+    }
+  }
+}
