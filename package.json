@@ -26,6 +26,7 @@
     "dist",
     "src",
     "docs",
+    "banner.png",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -33,7 +34,8 @@
   "pi": {
     "extensions": [
       "./dist/do-later-pi.js"
-    ]
+    ],
+    "image": "https://raw.githubusercontent.com/akbarsaputrait/pi-do-later/main/banner.png"
   },
   "omp": {
     "extensions": [

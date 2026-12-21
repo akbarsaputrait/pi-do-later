@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="banner.png" alt="pi-do-later banner for scheduling prompts in Pi and oh-my-pi" width="836" height="470">
+</p>
+
 # pi-do-later
 
 A TypeScript extension for [Pi](https://docs.pi.dev/latest/extensions) and [oh-my-pi](https://github.com/can1357/oh-my-pi) (OMP) that schedules prompts for the current session and delivers them later as real user messages.
