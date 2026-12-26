@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -131,6 +131,64 @@ test('confirmation can be disabled for new schedules without bypassing managemen
     expect(confirms).toBe(2);
     expect((await store.read(target.sessionId)).schedules).toHaveLength(1);
   } finally {
+    await rm(profileDir, { recursive: true, force: true });
+  }
+});
+
+test('expired one-time drafts cannot be saved on create or edit', async () => {
+  const profileDir = await realpath(await mkdtemp(join(tmpdir(), 'do-later-expiry-')));
+  const target = { runtime: 'pi' as const, profileDir, sessionId: randomUUID(), cwd: '/project' };
+  const store = new Store(target);
+  const commands = new Commands(new Scheduler(store));
+  let now = Date.now();
+  const clock = spyOn(Date, 'now').mockImplementation(() => now);
+  const inputs = ['Changed prompt', 'in 2 seconds'];
+  const notices: string[] = [];
+  const ctx: CommandSession = {
+    target,
+    current: () => true,
+    resumable: () => true,
+    ui: {
+      select: async () => undefined,
+      input: async () => inputs.shift(),
+      confirm: async () => {
+        now += 2000;
+        return true;
+      },
+      notify: text => {
+        notices.push(text);
+      },
+    },
+  };
+
+  try {
+    await commands.handle('in 2 seconds "Expired"', ctx);
+    expect(notices.at(-1)).toContain('future');
+    expect((await store.read(target.sessionId)).schedules).toHaveLength(0);
+
+    const expectedRunAt = now + 10 * 60_000;
+    await commands.handle('in 10 minutes "Original"', ctx);
+    const original = (await store.read(target.sessionId)).schedules[0];
+    if (!original) throw new Error('Missing original schedule.');
+    expect(original.nextRunAt).toBe(expectedRunAt);
+
+    await commands.handle(`edit ${original.id}`, ctx);
+    expect(notices.at(-1)).toContain('future');
+    expect((await store.read(target.sessionId)).schedules).toEqual([original]);
+
+    await store.setConfirmation(false);
+    const read = store.read.bind(store);
+    spyOn(store, 'read').mockImplementation(async id => {
+      const doc = await read(id);
+      now += 2001;
+      return doc;
+    });
+
+    await commands.handle('in 2 seconds "Expired without confirmation"', ctx);
+    expect(notices.at(-1)).toContain('future');
+    expect((await read(target.sessionId)).schedules).toEqual([original]);
+  } finally {
+    clock.mockRestore();
     await rm(profileDir, { recursive: true, force: true });
   }
 });
