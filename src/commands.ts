@@ -116,24 +116,26 @@ export class Commands {
     )
       return;
 
-    requireCurrent(ctx);
-    const now = Date.now();
-    const job: ScheduledPrompt = {
-      id: randomUUID(),
-      revision: 0,
-      target: ctx.target,
-      prompt: content,
-      schedule: rule,
-      state: 'enabled',
-      createdAt: now,
-      updatedAt: now,
-      nextRunAt: at,
-    };
-
-    await this.scheduler.store.update(ctx.target.sessionId, doc => {
+    const job = await this.scheduler.store.update(ctx.target.sessionId, doc => {
       requireCurrent(ctx);
+      const now = Date.now();
+      const nextRunAt = rule.kind === 'once' ? nextRun(rule, now) : at;
+      if (nextRunAt === null) throw new Error('Choose a future date and time.');
+
+      const job: ScheduledPrompt = {
+        id: randomUUID(),
+        revision: 0,
+        target: ctx.target,
+        prompt: content,
+        schedule: rule,
+        state: 'enabled',
+        createdAt: now,
+        updatedAt: now,
+        nextRunAt,
+      };
+
       doc.schedules.push(job);
-      return { changed: true, value: undefined };
+      return { changed: true, value: job };
     });
 
     this.scheduler.wake();
@@ -486,9 +488,12 @@ export class Commands {
       } else if (edited) {
         saved.prompt = edited.prompt;
         if (edited.schedule !== job.schedule) {
-          if (edited.at === null) throw new Error('Choose a future time.');
+          const nextRunAt =
+            edited.schedule.kind === 'once' ? nextRun(edited.schedule, now) : edited.at;
+          if (nextRunAt === null) throw new Error('Choose a future time.');
+
           saved.schedule = edited.schedule;
-          saved.nextRunAt = edited.at;
+          saved.nextRunAt = nextRunAt;
           if (saved.state === 'completed' || job.nextRunAt === null) saved.state = 'enabled';
         }
       }
